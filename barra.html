@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Progreso de Inscripciones - Creciendo Juntos</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Poppins', sans-serif;
+    background-color: #f9f9f9;
+    color: #1a2e55;
+    height: 100vh;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+  }
+  .container { text-align: center; }
+  h1 {
+    color: #4a90e2;
+    font-size: 32px;
+    margin-bottom: 30px;
+  }
+  .progress-container {
+    width: 500px;
+    max-width: 90vw;
+    height: 30px;
+    background-color: #dfe6ec;
+    border-radius: 20px;
+    margin: 0 auto 25px auto;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background-color: #F1C40F;
+    border-radius: 20px;
+    transition: width 0.4s ease;
+  }
+  .percentage {
+    font-size: 22px;
+    margin: 10px 0 25px 0;
+  }
+  button {
+    background-color: #4a90e2;
+    color: white;
+    font-weight: bold;
+    border: none;
+    padding: 12px 25px;
+    font-size: 18px;
+    border-radius: 25px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  button:hover { background-color: #1a2e55; }
+  #celebration {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(255,255,255,0.95);
+    z-index: 10;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    color: #1a2e55;
+    font-size: 40px;
+    font-weight: bold;
+  }
+  #confettiCanvas, #clickConfettiCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+  }
+  #counter {
+    position: fixed;
+    top: 20px; right: 25px;
+    font-size: 30px;
+    color: #4a90e2;
+    font-weight: bold;
+    z-index: 20;
+  }
+  #decreaseButton {
+    display: none;
+    margin-top: 15px;
+    background-color: #e74c3c;
+  }
+  #decreaseButton:hover {
+    background-color: #c0392b;
+  }
+</style>
+</head>
+<body>
+  <div id="counter">0</div>
+  <div class="container">
+    <h1>Progreso de Inscripciones</h1>
+    <div class="progress-container">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="percentage" id="percentage">0%</div>
+    <button id="addButton">Un niño más</button>
+    <button id="decreaseButton">Disminuir</button>
+  </div>
+
+  <div id="celebration">
+    <p>¡¡Lo logramos, equipo!!</p>
+    <canvas id="confettiCanvas"></canvas>
+  </div>
+  <canvas id="clickConfettiCanvas"></canvas>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+  import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDTS0C4VVeqj10fA2tBM1BRb_8RFu8L9AE",
+    authDomain: "diegocabro-538d4.firebaseapp.com",
+    projectId: "diegocabro-538d4",
+    storageBucket: "diegocabro-538d4.firebasestorage.app",
+    messagingSenderId: "805265077571",
+    appId: "1:805265077571:web:93bd9b0f99822c39c2ebf6",
+    measurementId: "G-1NP1B44VZX"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const start = 100;
+  const goal = 184;
+  let current = start;
+  const progressBar = document.getElementById("progressBar");
+  const percentageText = document.getElementById("percentage");
+  const celebration = document.getElementById("celebration");
+  const clickCanvas = document.getElementById("clickConfettiCanvas");
+  const ctx = clickCanvas.getContext("2d");
+  const counter = document.getElementById("counter");
+  const addButton = document.getElementById("addButton");
+  const decreaseButton = document.getElementById("decreaseButton");
+
+  clickCanvas.width = window.innerWidth;
+  clickCanvas.height = window.innerHeight;
+
+  async function loadProgress() {
+    const ref = doc(db, "progreso", "inscripciones");
+    const snap = await getDoc(ref);
+    if (snap.exists()) current = snap.data().valor;
+    else await setDoc(ref, { valor: start });
+    updateBar();
+  }
+
+  async function saveProgress() {
+    const ref = doc(db, "progreso", "inscripciones");
+    await setDoc(ref, { valor: current });
+  }
+
+  function updateBar() {
+    const percent = ((current / goal) * 100).toFixed(1);
+    progressBar.style.width = percent + "%";
+    percentageText.textContent = percent + "%";
+    counter.textContent = current;
+  }
+
+  addButton.addEventListener("click", async (e) => {
+    if (current < goal) {
+      current++;
+      updateBar();
+      smallConfetti(e.clientX, e.clientY);
+      await saveProgress();
+      if (current >= goal) showCelebration();
+    }
+  });
+
+  decreaseButton.addEventListener("click", async (e) => {
+    if (current > 0) {
+      current--;
+      updateBar();
+      smallConfetti(e.clientX, e.clientY);
+      await saveProgress();
+    }
+  });
+
+  function showCelebration() {
+    celebration.style.display = "flex";
+    bigConfetti();
+  }
+
+  function smallConfetti(x, y) {
+    const particles = [];
+    for (let i = 0; i < 25; i++) {
+      particles.push({
+        x, y,
+        r: Math.random() * 4 + 2,
+        color: `hsl(${Math.random() * 360}, 80%, 60%)`,
+        speedX: (Math.random() - 0.5) * 6,
+        speedY: (Math.random() - 1) * 6
+      });
+    }
+    let frames = 0;
+    function animate() {
+      ctx.clearRect(0, 0, clickCanvas.width, clickCanvas.height);
+      particles.forEach(p => {
+        p.x += p.speedX;
+        p.y += p.speedY;
+        p.speedY += 0.2;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.r, p.r);
+      });
+      frames++;
+      if (frames < 30) requestAnimationFrame(animate);
+      else ctx.clearRect(0, 0, clickCanvas.width, clickCanvas.height);
+    }
+    animate();
+  }
+
+  function bigConfetti() {
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx2 = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const confettis = Array.from({ length: 200 }).map(() => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height - canvas.height,
+      r: Math.random() * 6 + 2,
+      d: Math.random() * 50,
+      color: `hsl(${Math.random() * 360}, 80%, 60%)`,
+    }));
+
+    function draw() {
+      ctx2.clearRect(0, 0, canvas.width, canvas.height);
+      confettis.forEach(c => {
+        ctx2.fillStyle = c.color;
+        ctx2.fillRect(c.x, c.y, c.r, c.r);
+      });
+      update();
+      requestAnimationFrame(draw);
+    }
+
+    function update() {
+      confettis.forEach(c => {
+        c.y += Math.cos(c.d) + 1 + c.r / 2;
+        if (c.y > canvas.height) {
+          c.y = -10;
+          c.x = Math.random() * canvas.width;
+        }
+      });
+    }
+    draw();
+  }
+
+  let secret = "";
+  window.addEventListener("keydown", (e) => {
+    secret += e.key.toLowerCase();
+    if (secret.includes("renato")) {
+      decreaseButton.style.display = "inline-block";
+      secret = "";
+    }
+    if (secret.length > 10) secret = secret.slice(-6);
+  });
+
+  loadProgress();
+</script>
+</body>
+</html>
